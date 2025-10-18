@@ -1,0 +1,53 @@
+services:
+  api:
+    container_name: charge-api
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - 8000:8000
+    depends_on:
+      db:
+        condition: service_healthy
+    develop:
+      watch:
+        - path: ./internal
+          x-initial_sync: true
+          action: rebuild
+        - path: ./main.go
+          x-initial_sync: true
+          action: rebuild
+        - path: ./go.mod
+          action: rebuild
+        - path: ./go.sum
+          action: rebuild
+        - path: ./docker
+          action: rebuild
+    networks:
+      - charge
+  db:
+    image: postgres:17
+    container_name: charge-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-charge}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - ${DB_PORT-5432}:5432
+    volumes:
+      - ./.postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "sh -c 'pg_isready -U ${DB_USERNAME} -d ${DB_NAME}'"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - charge
+
+networks:
+  charge:
+volumes:
+  .postgres-data:
